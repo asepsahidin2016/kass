@@ -215,7 +215,7 @@
     // 1. KONFIGURASI DEPLOYMENT & FIREBASE
     // =========================================================================
     const IS_PREVIEW = false; // Ubah menjadi false SAAT DEPLOY agar terhubung 100% ke Firebase
-const firebaseConfig = {
+ const firebaseConfig = {
   apiKey: "AIzaSyCIargHDUed7M2VXEI0zgCKWah-J2xxfBU",
   authDomain: "kass-9cae7.firebaseapp.com",
   projectId: "kass-9cae7",
@@ -223,7 +223,6 @@ const firebaseConfig = {
   messagingSenderId: "751449041783",
   appId: "1:751449041783:web:284128bdf2dc22740b4f72"
 };
-
     // Inisialisasi Firebase hanya saat IS_PREVIEW = false
     let fbApp = null;
     let auth = null;
@@ -231,10 +230,18 @@ const firebaseConfig = {
     let fbInitError = null;
     if (!IS_PREVIEW) {
       try {
-        if (!FIREBASE_CONFIG.apiKey || FIREBASE_CONFIG.apiKey.includes('API_KEY_FIREBASE_ANDA')) {
+        const activeConfig =
+          (typeof FIREBASE_CONFIG !== 'undefined' && FIREBASE_CONFIG) ||
+          (typeof firebaseConfig !== 'undefined' && firebaseConfig) ||
+          (typeof window !== 'undefined' && (window.FIREBASE_CONFIG || window.firebaseConfig));
+
+        if (!activeConfig) {
+          throw new Error('Objek konfigurasi Firebase (FIREBASE_CONFIG / firebaseConfig) belum ditemukan.');
+        }
+        if (!activeConfig.apiKey || String(activeConfig.apiKey).includes('API_KEY_FIREBASE_ANDA')) {
           throw new Error('FIREBASE_CONFIG belum diisi dengan data asli dari Firebase Console.');
         }
-        fbApp = initializeApp(FIREBASE_CONFIG);
+        fbApp = initializeApp(activeConfig);
         auth = getAuth(fbApp);
         db = getFirestore(fbApp);
       } catch (err) {
