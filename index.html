@@ -215,7 +215,7 @@
     // 1. KONFIGURASI DEPLOYMENT & FIREBASE
     // =========================================================================
     const IS_PREVIEW = false; // Ubah menjadi false SAAT DEPLOY agar terhubung 100% ke Firebase
-const firebaseConfig = {
+ const firebaseConfig = {
   apiKey: "AIzaSyCIargHDUed7M2VXEI0zgCKWah-J2xxfBU",
   authDomain: "kass-9cae7.firebaseapp.com",
   projectId: "kass-9cae7",
@@ -681,6 +681,11 @@ const firebaseConfig = {
         return;
       }
 
+      if (!auth || fbInitError) {
+        showToast(fbInitError || 'Firebase Auth belum siap. Pastikan FIREBASE_CONFIG sudah diisi dengan benar.', 'error');
+        return;
+      }
+
       try {
         const cred = await signInWithEmailAndPassword(auth, email, password);
         state.user = {
@@ -715,6 +720,11 @@ const firebaseConfig = {
         };
         showToast(`Selamat datang, ${found.nama_lengkap}`);
         await fetchAllData();
+        return;
+      }
+
+      if (!db || fbInitError) {
+        showToast(fbInitError || 'Database Firestore belum siap. Pastikan FIREBASE_CONFIG sudah diisi dengan benar.', 'error');
         return;
       }
 
