@@ -228,33 +228,24 @@ const firebaseConfig = {
     let fbApp = null;
     let auth = null;
     let db = null;
+    let fbInitError = null;
     if (!IS_PREVIEW) {
-      fbApp = initializeApp(FIREBASE_CONFIG);
-      auth = getAuth(fbApp);
-      db = getFirestore(fbApp);
-    }
-
-    // =========================================================================
-    // 2. REGISTRASI SERVICE WORKER (PWA 1 FILE VIA BLOB)
-    // =========================================================================
-    if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
-      const swCode = `
-        self.addEventListener('install', (e) => self.skipWaiting());
-        self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
-        self.addEventListener('fetch', (e) => {});
-      `;
       try {
-        const blob = new Blob([swCode], { type: 'text/javascript' });
-        navigator.serviceWorker.register(URL.createObjectURL(blob)).catch(() => {});
-      } catch (e) {}
+        if (!FIREBASE_CONFIG.apiKey || FIREBASE_CONFIG.apiKey.includes('API_KEY_FIREBASE_ANDA')) {
+          throw new Error('FIREBASE_CONFIG belum diisi dengan data asli dari Firebase Console.');
+        }
+        fbApp = initializeApp(FIREBASE_CONFIG);
+        auth = getAuth(fbApp);
+        db = getFirestore(fbApp);
+      } catch (err) {
+        fbInitError = err.message || 'Gagal menginisialisasi Firebase.';
+        console.error('Firebase Init Error:', err);
+      }
     }
 
     // =========================================================================
-    // 3. KONSTANTA, STATE & DATA PREVIEW MINIMALIS
+    // 2. KONSTANTA, STATE & DATA PREVIEW
     // =========================================================================
-    const KATEGORI_PEMASUKAN = ['Dana Awal', 'Iuran / Kas', 'Donasi / Bantuan', 'Penjualan / Jasa', 'Lainnya'];
-    const KATEGORI_PENGELUARAN = ['Operasional', 'Konsumsi', 'ATK / Perlengkapan', 'Transportasi', 'Pemeliharaan', 'Lainnya'];
-
     const DEFAULT_SETTINGS = {
       app_title: 'KasPro Keuangan',
       app_subtitle: 'Manajemen Kas & Transparansi Dana',
@@ -263,41 +254,24 @@ const firebaseConfig = {
       footer_note: 'Dokumen laporan kas ini dicetak secara otomatis melalui sistem.'
     };
 
-    const previewStore = {
-      pengaturan: { ...DEFAULT_SETTINGS },
-      pengguna: [
-        {
-          id: 'u-1',
-          username: 'bendahara2',
-          password: '123',
-          nama_lengkap: 'Siti Aminah (Staf)',
-          role: 'inputter',
-          created_at: new Date().toISOString()
-        }
-      ],
-      transaksi: [
-        {
-          id: 't-1',
-          tanggal: '2026-12-20',
-          jenis: 'pemasukan',
-          kategori: 'Dana Awal',
-          keterangan: 'Saldo Awal Kas Bulanan',
-          nominal: 5000000,
-          dicatat_oleh: 'Admin Bendahara',
-          created_at: new Date().toISOString()
-        },
-        {
-          id: 't-2',
-          tanggal: '2026-12-21',
-          jenis: 'pengeluaran',
-          kategori: 'Operasional',
-          keterangan: 'Pembelian Kertas & Tinta Printer',
-          nominal: 350000,
-          dicatat_oleh: 'Siti Aminah (Staf)',
-          created_at: new Date().toISOString()
-        }
-      ]
-    };
+    const KATEGORI_PEMASUKAN = [
+      'Dana Awal',
+      'Iuran Anggota',
+      'Donasi / Sumbangan',
+      'Hasil Usaha',
+      'Sponsor / Hibah',
+      'Lainnya'
+    ];
+
+    const KATEGORI_PENGELUARAN = [
+      'Operasional',
+      'Konsumsi',
+      'ATK & Perlengkapan',
+      'Transportasi',
+      'Kegiatan / Acara',
+      'Pemeliharaan',
+      'Lainnya'
+    ];
 
     const state = {
       user: null,
@@ -316,53 +290,77 @@ const firebaseConfig = {
       }
     };
 
+    // Data dummy minimalis (hanya digunakan saat IS_PREVIEW = true)
+    const previewStore = {
+      pengaturan: { ...DEFAULT_SETTINGS },
+      pengguna: [
+        {
+          id: 'u-1',
+          username: 'bendahara2',
+          password: '123',
+          nama_lengkap: 'Siti Aminah',
+          role: 'inputter',
+          created_at: new Date().toISOString()
+        },
+        {
+          id: 'u-2',
+          username: 'anggota',
+          password: '123',
+          nama_lengkap: 'Budi Santoso',
+          role: 'viewer',
+          created_at: new Date().toISOString()
+        }
+      ],
+      transaksi: [
+        {
+          id: 't-1',
+          tanggal: new Date().toISOString().split('T')[0],
+          jenis: 'pemasukan',
+          kategori: 'Dana Awal',
+          keterangan: 'Saldo kas awal periode berjalan',
+          nominal: 2500000,
+          dicatat_oleh: 'Admin Bendahara',
+          created_at: new Date().toISOString()
+        },
+        {
+          id: 't-2',
+          tanggal: new Date().toISOString().split('T')[0],
+          jenis: 'pengeluaran',
+          kategori: 'Operasional',
+          keterangan: 'Pembelian alat tulis & keperluan rapat',
+          nominal: 350000,
+          dicatat_oleh: 'Admin Bendahara',
+          created_at: new Date().toISOString()
+        }
+      ]
+    };
+
     // =========================================================================
-    // 4. FUNGSI PEMBANTU (UTILITIES)
+    // 3. FUNGSI PEMBANTU (UTILITAS UI & PERHITUNGAN)
     // =========================================================================
-    function formatRupiah(num) {
-      const n = Number(num) || 0;
-      return new Intl.NumberFormat('id-ID', {
-        style: 'currency',
-        currency: 'IDR',
-        minimumFractionDigits: 0,
-        maximumFractionDigits: 0
-      }).format(n);
-    }
-
-    function formatTanggal(dateStr) {
-      if (!dateStr) return '-';
-      const d = new Date(dateStr + (dateStr.length === 10 ? 'T00:00:00' : ''));
-      if (isNaN(d)) return dateStr;
-      return d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
-    }
-
-    function escapeHtml(str) {
-      if (str === null || str === undefined) return '';
-      return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
-    }
-
     function showToast(message, type = 'success') {
       const container = document.getElementById('toast-container');
       if (!container) return;
-      const el = document.createElement('div');
-      const colors = {
+
+      const colorMap = {
         success: 'bg-emerald-600 text-white',
         error: 'bg-rose-600 text-white',
         info: 'bg-slate-800 text-white'
       };
-      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl shadow-lg text-xs sm:text-sm font-semibold flex items-center gap-2 transition-all duration-300 ${colors[type] || colors.info}`;
-      el.textContent = message;
-      container.appendChild(el);
+
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto px-4 py-2.5 rounded-xl shadow-lg text-xs font-semibold flex items-center gap-2 transform transition-all duration-300 translate-y-2 opacity-0 ${colorMap[type] || colorMap.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+
       setTimeout(() => {
-        el.style.opacity = '0';
-        el.style.transform = 'translateY(-8px)';
-        setTimeout(() => el.remove(), 300);
-      }, 3000);
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
     }
 
     function openModal(html) {
@@ -375,20 +373,49 @@ const firebaseConfig = {
 
     function closeModal() {
       const backdrop = document.getElementById('modal-backdrop');
-      if (backdrop) backdrop.classList.add('hidden');
+      const box = document.getElementById('modal-box');
+      if (!backdrop || !box) return;
+      backdrop.classList.add('hidden');
+      box.innerHTML = '';
     }
 
-    function applyGlobalSettings() {
-      document.title = `${state.settings.app_title} - ${state.settings.app_subtitle}`;
+    function formatRupiah(value) {
+      const num = Number(value) || 0;
+      return new Intl.NumberFormat('id-ID', {
+        style: 'currency',
+        currency: 'IDR',
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 0
+      }).format(num);
+    }
+
+    function formatTanggal(dateStr) {
+      if (!dateStr) return '-';
+      const d = new Date(dateStr + 'T00:00:00');
+      if (isNaN(d.getTime())) return dateStr;
+      return d.toLocaleDateString('id-ID', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric'
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
     }
 
     function hitungRingkasan() {
       let totalPemasukan = 0;
       let totalPengeluaran = 0;
-      for (const tx of state.transaksi) {
-        const nom = Number(tx.nominal) || 0;
-        if (tx.jenis === 'pemasukan') totalPemasukan += nom;
-        else if (tx.jenis === 'pengeluaran') totalPengeluaran += nom;
+      for (const item of state.transaksi) {
+        const nom = Number(item.nominal) || 0;
+        if (item.jenis === 'pemasukan') totalPemasukan += nom;
+        else if (item.jenis === 'pengeluaran') totalPengeluaran += nom;
       }
       return {
         totalPemasukan,
@@ -401,14 +428,37 @@ const firebaseConfig = {
       return state.user?.role === 'admin' || state.user?.role === 'inputter';
     }
 
+    function applyGlobalSettings() {
+      document.title = `${state.settings.app_title} - ${state.settings.app_subtitle}`;
+    }
+
     // =========================================================================
-    // 5. LAYER DATABASE (HYBRID: PREVIEW MEMORY vs FIREBASE FIRESTORE)
+    // 4. OPERASI DATABASE (PREVIEW LOKAL / FIRESTORE)
     // =========================================================================
+    async function saveSettings(payload) {
+      try {
+        if (IS_PREVIEW) {
+          previewStore.pengaturan = { ...previewStore.pengaturan, ...payload };
+        } else if (db) {
+          await setDoc(doc(db, 'pengaturan', 'global'), {
+            ...payload,
+            updated_at: new Date().toISOString()
+          }, { merge: true });
+        }
+        state.settings = { ...state.settings, ...payload };
+        applyGlobalSettings();
+        showToast('Pengaturan aplikasi berhasil disimpan');
+        renderApp();
+      } catch (err) {
+        showToast('Gagal menyimpan pengaturan: ' + (err.message || 'Terjadi kesalahan'), 'error');
+      }
+    }
+
     async function fetchSettings() {
       try {
         if (IS_PREVIEW) {
           state.settings = { ...DEFAULT_SETTINGS, ...previewStore.pengaturan };
-        } else {
+        } else if (db) {
           const snap = await getDoc(doc(db, 'pengaturan', 'global'));
           if (snap.exists()) {
             state.settings = { ...DEFAULT_SETTINGS, ...snap.data() };
@@ -417,26 +467,6 @@ const firebaseConfig = {
         applyGlobalSettings();
       } catch (err) {
         console.warn('Menggunakan pengaturan default:', err);
-      }
-    }
-
-    async function saveSettings(payload) {
-      try {
-        if (IS_PREVIEW) {
-          previewStore.pengaturan = { ...previewStore.pengaturan, ...payload };
-          state.settings = { ...previewStore.pengaturan };
-        } else {
-          await setDoc(doc(db, 'pengaturan', 'global'), {
-            ...payload,
-            updated_at: new Date().toISOString()
-          }, { merge: true });
-          state.settings = { ...state.settings, ...payload };
-        }
-        applyGlobalSettings();
-        showToast('Pengaturan aplikasi berhasil disimpan & diterapkan');
-        renderApp();
-      } catch (err) {
-        showToast('Gagal menyimpan pengaturan: ' + err.message, 'error');
       }
     }
 
@@ -592,7 +622,20 @@ const firebaseConfig = {
         if (banner) banner.remove();
       }
 
-      await fetchSettings();
+      // Render halaman login lebih dulu agar tidak pernah blank putih
+      renderApp();
+
+      if (fbInitError || !auth || !db) {
+        showToast(fbInitError || 'Konfigurasi Firebase belum lengkap. Periksa FIREBASE_CONFIG.', 'error');
+        return;
+      }
+
+      try {
+        await fetchSettings();
+        renderApp();
+      } catch (err) {
+        console.warn('Gagal memuat pengaturan awal:', err);
+      }
 
       // Cek sesi Firebase Auth (Admin)
       onAuthStateChanged(auth, async (fbUser) => {
