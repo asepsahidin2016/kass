@@ -215,7 +215,7 @@
     // 1. KONFIGURASI DEPLOYMENT & FIREBASE
     // =========================================================================
     const IS_PREVIEW = false; // Ubah menjadi false SAAT DEPLOY agar terhubung 100% ke Firebase
- const firebaseConfig = {
+const firebaseConfig = {
   apiKey: "AIzaSyCIargHDUed7M2VXEI0zgCKWah-J2xxfBU",
   authDomain: "kass-9cae7.firebaseapp.com",
   projectId: "kass-9cae7",
@@ -223,6 +223,7 @@
   messagingSenderId: "751449041783",
   appId: "1:751449041783:web:284128bdf2dc22740b4f72"
 };
+
     // Inisialisasi Firebase hanya saat IS_PREVIEW = false
     let fbApp = null;
     let auth = null;
@@ -1142,9 +1143,15 @@
 
     function renderDashboardTab() {
       const { totalPemasukan, totalPengeluaran, sisaDana } = hitungRingkasan();
-      const totalVolume = totalPemasukan + totalPengeluaran;
-      const persenMasuk = totalVolume > 0 ? Math.round((totalPemasukan / totalVolume) * 100) : 0;
-      const persenKeluar = totalVolume > 0 ? 100 - persenMasuk : 0;
+      let persenKeluar = 0;
+      let persenSisa = 0;
+      if (totalPemasukan > 0) {
+        persenKeluar = Math.min(100, Math.round((totalPengeluaran / totalPemasukan) * 100));
+        persenSisa = Math.max(0, 100 - persenKeluar);
+      } else if (totalPengeluaran > 0) {
+        persenKeluar = 100;
+        persenSisa = 0;
+      }
       const recentTx = state.transaksi.slice(0, 6);
 
       return `
@@ -1209,21 +1216,21 @@
           <!-- Bar Proporsi Arus Kas -->
           <div class="glass-card rounded-2xl p-5">
             <div class="flex items-center justify-between mb-3">
-              <h3 class="text-sm font-bold text-slate-800">Rasio Pemasukan vs Pengeluaran</h3>
+              <h3 class="text-sm font-bold text-slate-800">Rasio Penggunaan Dana (dari Total Pemasukan)</h3>
               <span class="text-xs font-semibold text-slate-500">${state.transaksi.length} Total Transaksi</span>
             </div>
             <div class="w-full h-3.5 bg-slate-100 rounded-full overflow-hidden flex">
-              <div style="width: ${persenMasuk}%" class="bg-emerald-500 h-full transition-all duration-500"></div>
               <div style="width: ${persenKeluar}%" class="bg-rose-500 h-full transition-all duration-500"></div>
+              <div style="width: ${persenSisa}%" class="bg-emerald-500 h-full transition-all duration-500"></div>
             </div>
             <div class="flex items-center justify-between text-xs font-medium mt-2.5">
-              <div class="flex items-center gap-2 text-emerald-700">
-                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
-                <span>Pemasukan (${persenMasuk}%)</span>
-              </div>
               <div class="flex items-center gap-2 text-rose-700">
                 <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
-                <span>Pengeluaran (${persenKeluar}%)</span>
+                <span>Terpakai / Pengeluaran (${persenKeluar}%)</span>
+              </div>
+              <div class="flex items-center gap-2 text-emerald-700">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+                <span>Sisa Dana (${persenSisa}%)</span>
               </div>
             </div>
           </div>
